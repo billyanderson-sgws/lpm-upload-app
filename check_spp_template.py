@@ -132,8 +132,6 @@ def check_tracking_table(wb_path):
         wb.close()
         return flags, header_issues, 0
 
-    ptg_source_col = col.get("ptg_name") or col["goal_name"]
-
     def cv(r, c):
         if c in (col["start"], col["end"], col["basis_start"], col["basis_end"]):
             return ws.cell(r, c).value
@@ -154,7 +152,8 @@ def check_tracking_table(wb_path):
         start_raw   = cv(r, col["start"])
         end_raw     = cv(r, col["end"])
         mkt_seg     = cv(r, col["mkt_seg"])
-        ptg_name_v  = cv(r, ptg_source_col)
+        goal_name_v = cv(r, col["goal_name"]) if "goal_name" in col else None
+        ptg_name_v  = cv(r, col["ptg_name"]) if "ptg_name" in col else None
         level_detail = gen.safe_str(cv(r, col["level_detail"]))
         supplier    = cv(r, col["supplier"])
         selection   = cv(r, col["selection"])
@@ -162,7 +161,7 @@ def check_tracking_table(wb_path):
         goal_distribution   = gen.safe_str(cv(r, col["goal_distribution"]))
         min_goal_per_rep_raw = cv(r, col["min_goal_per_rep"])
 
-        if not goal_group and ptg_name_v is None and selection is None:
+        if not goal_group and goal_name_v is None and ptg_name_v is None and selection is None:
             continue  # genuinely blank row — not a problem
 
         row_count += 1
@@ -200,18 +199,18 @@ def check_tracking_table(wb_path):
         # --- Supplier column filled in when it should be blank ---------------
         # When Level of Detail = "Supplier", the Supplier column is grayed out
         # in the template -- the actual target belongs in Selection instead.
-        # Users sometimes type into it anyway, which is how PTG Name ends up
-        # pulling a stale/unrelated value (ptg_name_from_row prefers PTG Name,
-        # then Selection, then Supplier).
+        # Users sometimes type into it anyway, which is how the resolved name ends up
+        # pulling a stale/unrelated value (ptg_name_from_row prefers Goal Name,
+        # then PTG Name, then Selection, then Supplier).
         if level_detail == "Supplier":
             supplier_s = gen.safe_str(supplier)
-            chosen = gen.safe_str(ptg_name_v) or gen.safe_str(selection)
+            chosen = gen.safe_str(goal_name_v) or gen.safe_str(ptg_name_v) or gen.safe_str(selection)
             if supplier_s:
                 flags.append(make_flag(
                     r, "warning", "selection_mismatch",
                     f"Level of Detail is 'Supplier', so the Supplier column should be blank "
                     f"(the target belongs in Selection) — but Supplier is filled in "
-                    f"({supplier_s!r}), while PTG Name/Selection says {chosen!r}."
+                    f"({supplier_s!r}), while Goal Name/PTG Name/Selection says {chosen!r}."
                 ))
 
         # --- Selection not valid for the stated Level of Detail ---------------

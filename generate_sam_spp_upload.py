@@ -167,7 +167,7 @@ def load_sam_spp_export(wb_path):
         elif goal_type == "DistributionNewACS" and _unsold_none:
             goal_type = "DistributionACS"
 
-        name = spp.ptg_name_from_row(ptg_name_v, selection, supplier)
+        name = spp.ptg_name_from_row(None, ptg_name_v, selection, supplier)
         if not name and level_detail == "Total":
             name = f"Total {obj_type}"
         if not name:

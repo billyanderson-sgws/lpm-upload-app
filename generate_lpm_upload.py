@@ -388,12 +388,15 @@ def normalize_pod_attribute(val):
     return s
 
 
-def ptg_name_from_row(ptg_name_col, selection_col, supplier_col):
+def ptg_name_from_row(goal_name_col, ptg_name_col, selection_col, supplier_col):
     """
-    PTG name: col 12 preferred; fall back to col 15 (Selection), then col 14 (Supplier).
-    Truncate to 256 chars (LPM limit).
+    PTG/goal name precedence: Goal Name (the general, per-row name) wins when
+    present. PTG Name is a brand/product-specific column that newer templates
+    leave blank on most rows, so it only kicks in when Goal Name is blank
+    (and on older templates that only have a PTG Name column at all). Selection
+    and Supplier are last-resort fallbacks. Truncate to 256 chars (LPM limit).
     """
-    for v in (ptg_name_col, selection_col, supplier_col):
+    for v in (goal_name_col, ptg_name_col, selection_col, supplier_col):
         s = safe_str(v)
         if s:
             return s[:256]
@@ -686,9 +689,6 @@ def load_tracking_table(wb_path):
     # Capture header row for the skipped-rows export
     header_row = [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
     col = resolve_tracking_table_columns(ws)
-    # Prefer an explicit "PTG Name" column; some state templates have no such
-    # column and use "Goal Name" to hold the same thing instead.
-    ptg_source_col = col.get("ptg_name") or col["goal_name"]
 
     records = []
     skipped = []  # each entry: {"row_num", "reason", "raw_row"}
@@ -737,7 +737,8 @@ def load_tracking_table(wb_path):
             mkt_seg = round(mkt_seg * 100, 1 if mkt_seg < 0 else 2)
         elif isinstance(mkt_seg, (int, float)):
             mkt_seg = round(mkt_seg, 1 if mkt_seg < 0 else 2)
-        ptg_name_v  = cv(ptg_source_col)
+        goal_name_v = cv(col["goal_name"]) if "goal_name" in col else None
+        ptg_name_v  = cv(col["ptg_name"]) if "ptg_name" in col else None
         level_detail = safe_str(cv(col["level_detail"]))
         supplier    = cv(col["supplier"])
         selection       = cv(col["selection"])
@@ -751,7 +752,7 @@ def load_tracking_table(wb_path):
         raw_row = [ws.cell(r, c).value for c in range(1, ws.max_column + 1)]
 
         # Skip completely blank rows (no logging)
-        if not goal_group and ptg_name_v is None and selection is None:
+        if not goal_group and goal_name_v is None and ptg_name_v is None and selection is None:
             continue
 
         # Skip Digital goals (no logging)
@@ -787,8 +788,9 @@ def load_tracking_table(wb_path):
         elif goal_type == "DistributionNewACS" and _unsold_none:
             goal_type = "DistributionACS"
 
-        # Resolve PTG name — explicit name always wins; fall back to "Total <type>" only if blank
-        name = ptg_name_from_row(ptg_name_v, selection, supplier)
+        # Resolve PTG/goal name — Goal Name wins over PTG Name (brand/product-only
+        # override), then Selection, then Supplier; fall back to "Total <type>" if blank
+        name = ptg_name_from_row(goal_name_v, ptg_name_v, selection, supplier)
         if not name and level_detail == "Total":
             name = f"Total {obj_type}"
         if not name:
