@@ -223,6 +223,10 @@ def load_quota_tab(xlsb_path, sheet_name, header_row_idx, tracked_period_raw):
         basis_flag = "TRUE" if goal_criteria in BASIS_TRUE_CRITERIA else "FALSE"
 
         min_objective_target = spp._numeric_str(gv("goal minimum"))
+        if basis_flag == "TRUE" or min_objective_target:
+            # Basis-period goals must always have a minimum (default 1), and a
+            # minimum of 0 is never valid on any goal -> 1.
+            min_objective_target = spp.min_goal_or_one(min_objective_target)
 
         achievement_min = ""
         if goal_type in spp.DISTRIBUTION_TYPES:

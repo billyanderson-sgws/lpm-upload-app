@@ -335,6 +335,17 @@ def safe_str(val):
     return str(val).strip()
 
 
+def min_goal_or_one(val):
+    """Basis-period PTGs (% Inc/Dec, Unit Goal) must always carry a minimum goal so
+    every salesperson in the segment gets a goal even with 0 basis sales. Blank,
+    non-numeric, or <=0 -> "1" (Sarah Craig, 12/8/26)."""
+    v = _numeric_str(val)
+    try:
+        return v if v and float(v) > 0 else "1"
+    except ValueError:
+        return "1"
+
+
 def _numeric_str(val):
     """Return the numeric portion of a value. Extracts leading number from strings like '5 per SC'."""
     if val is None:
@@ -1001,7 +1012,7 @@ def build_ptg_row(rec):
         # A Fixed goal with no Market Segment Goal entered has no goal at all
         # otherwise -- Min Goal per Rep IS each rep's fixed target in that case.
         distribution_target = rec["min_goal_per_rep"]
-    min_objective_target = "" if is_fixed_or_even else (rec["min_goal_per_rep"] or "1")
+    min_objective_target = "" if is_fixed_or_even else min_goal_or_one(rec["min_goal_per_rep"])
     return {
         "goal_category":                  "PTG",
         "goal_name":                      rec["ptg_name"],
