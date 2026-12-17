@@ -401,13 +401,13 @@ def normalize_pod_attribute(val):
 
 def ptg_name_from_row(goal_name_col, ptg_name_col, selection_col, supplier_col):
     """
-    PTG/goal name precedence: Goal Name (the general, per-row name) wins when
-    present. PTG Name is a brand/product-specific column that newer templates
-    leave blank on most rows, so it only kicks in when Goal Name is blank
-    (and on older templates that only have a PTG Name column at all). Selection
-    and Supplier are last-resort fallbacks. Truncate to 256 chars (LPM limit).
+    PTG name precedence: "PTG Name(Brand/Product Info ONLY):" wins when present.
+    Newer templates made Goal Name a formula concat (so it is no longer the
+    clean PTG name); it is only a fallback now when PTG Name is blank (or the
+    template has no PTG Name column). Selection and Supplier are last-resort
+    fallbacks. Truncate to 256 chars (LPM limit).
     """
-    for v in (goal_name_col, ptg_name_col, selection_col, supplier_col):
+    for v in (ptg_name_col, goal_name_col, selection_col, supplier_col):
         s = safe_str(v)
         if s:
             return s[:256]
@@ -799,8 +799,9 @@ def load_tracking_table(wb_path):
         elif goal_type == "DistributionNewACS" and _unsold_none:
             goal_type = "DistributionACS"
 
-        # Resolve PTG/goal name — Goal Name wins over PTG Name (brand/product-only
-        # override), then Selection, then Supplier; fall back to "Total <type>" if blank
+        # Resolve PTG name — PTG Name (brand/product-only) wins, then Goal Name
+        # (formula concat in newer templates), Selection, Supplier; fall back to
+        # "Total <type>" if blank
         name = ptg_name_from_row(goal_name_v, ptg_name_v, selection, supplier)
         if not name and level_detail == "Total":
             name = f"Total {obj_type}"

@@ -200,11 +200,11 @@ def check_tracking_table(wb_path):
         # When Level of Detail = "Supplier", the Supplier column is grayed out
         # in the template -- the actual target belongs in Selection instead.
         # Users sometimes type into it anyway, which is how the resolved name ends up
-        # pulling a stale/unrelated value (ptg_name_from_row prefers Goal Name,
-        # then PTG Name, then Selection, then Supplier).
+        # pulling a stale/unrelated value (ptg_name_from_row prefers PTG Name,
+        # then Goal Name, then Selection, then Supplier).
         if level_detail == "Supplier":
             supplier_s = gen.safe_str(supplier)
-            chosen = gen.safe_str(goal_name_v) or gen.safe_str(ptg_name_v) or gen.safe_str(selection)
+            chosen = gen.safe_str(ptg_name_v) or gen.safe_str(goal_name_v) or gen.safe_str(selection)
             if supplier_s:
                 flags.append(make_flag(
                     r, "warning", "selection_mismatch",
