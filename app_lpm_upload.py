@@ -41,14 +41,18 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 
 def extract_goal_groups(xlsm_bytes):
-    """Return unique non-blank goal groups from Tracking Table, in order."""
+    """Return (goal_groups, sheetnames) — unique non-blank goal groups from
+    Tracking Table in order (empty if that sheet is missing), plus every sheet
+    name in the workbook so callers can tell what kind of file was uploaded."""
     with tempfile.NamedTemporaryFile(suffix=".xlsm", delete=False) as f:
         f.write(xlsm_bytes)
         tmp = f.name
     try:
         wb = openpyxl.load_workbook(tmp, keep_vba=True, data_only=True, read_only=True)
-        if "Tracking Table" not in wb.sheetnames:
-            return []
+        sheetnames = list(wb.sheetnames)
+        if "Tracking Table" not in sheetnames:
+            wb.close()
+            return [], sheetnames
         ws = wb["Tracking Table"]
         col_idx = gen.resolve_tracking_table_columns(ws)["goal_group"] - 1
         groups, seen = [], set()
@@ -58,14 +62,15 @@ def extract_goal_groups(xlsm_bytes):
                 seen.add(g)
                 groups.append(g)
         wb.close()
-        return groups
+        return groups, sheetnames
     finally:
         os.unlink(tmp)
 
 
-def extract_sam_goal_groups(xlsx_bytes):
+def extract_sam_goal_groups(xlsx_bytes, filename="x.xlsx"):
     """Return unique non-blank goal groups from the CR SAM 'SPP Export' sheet, in order."""
-    with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as f:
+    suffix = os.path.splitext(filename)[1].lower() or ".xlsx"
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as f:
         f.write(xlsx_bytes)
         tmp = f.name
     try:
@@ -304,9 +309,24 @@ def render_spp_tab():
     if goal_builder_file:
         if st.session_state.get("spp_goal_groups") is None:
             with st.spinner("Reading Goal Builder…"):
-                st.session_state.spp_goal_groups = extract_goal_groups(goal_builder_file.getvalue())
+                _groups, _sheets = extract_goal_groups(goal_builder_file.getvalue())
+                st.session_state.spp_goal_groups = _groups
+                st.session_state.spp_sheetnames  = _sheets
 
         goal_groups = st.session_state.spp_goal_groups
+        _sheets = st.session_state.get("spp_sheetnames") or []
+        if "Tracking Table" not in _sheets:
+            if samgen.SOURCE_SHEET_NAME in _sheets:
+                st.error(
+                    f"**This looks like a CR SAM NextGen file** — it has a '{samgen.SOURCE_SHEET_NAME}' "
+                    "sheet but no 'Tracking Table' sheet. Use the **CR SAM SPP Generator** tab instead."
+                )
+            else:
+                st.error(
+                    "No 'Tracking Table' sheet found in this file, so the SPP Generator can't read it. "
+                    "Check that you uploaded the Standardized SPP Goal Builder."
+                )
+            return
 
         state = ""
         for group in goal_groups:
@@ -562,7 +582,7 @@ def render_sam_spp_tab():
     st.subheader("CR SAM SPP LPM Upload Generator")
     st.info("📌 Designed for use with the **CR SAM NextGen** goal file template.")
     st.caption(
-        "Upload a CR SAM NextGen Goal File `.xlsx` (reads the **SPP Export** "
+        "Upload a CR SAM NextGen Goal File `.xlsx` or `.xlsm` (reads the **SPP Export** "
         "sheet — already laid out in Tracking Table column order), confirm "
         "the Collection ID mapping, and generate the LPM upload CSV. State is "
         "read from the sheet's Goal Group text (falls back to the filename "
@@ -570,8 +590,8 @@ def render_sam_spp_tab():
     )
 
     sam_file = st.file_uploader(
-        "CR SAM NextGen Goal File (.xlsx)",
-        type=["xlsx"],
+        "CR SAM NextGen Goal File (.xlsx or .xlsm)",
+        type=["xlsx", "xlsm"],
         key="sam_goal_file",
     )
 
@@ -594,7 +614,7 @@ def render_sam_spp_tab():
     if sam_file:
         if st.session_state.get("sam_goal_groups") is None:
             with st.spinner("Reading SPP Export…"):
-                st.session_state.sam_goal_groups = extract_sam_goal_groups(sam_file.getvalue())
+                st.session_state.sam_goal_groups = extract_sam_goal_groups(sam_file.getvalue(), sam_file.name)
 
         goal_groups = st.session_state.sam_goal_groups
 
@@ -1487,7 +1507,7 @@ def render_checker_tab():
 def render_sam_checker_tab():
     st.subheader("SAM Template Checker")
     st.caption(
-        "Upload a CR SAM NextGen Goal File `.xlsx` and scan its SPP Export sheet "
+        "Upload a CR SAM NextGen Goal File `.xlsx` or `.xlsm` and scan its SPP Export sheet "
         "for data-entry problems — missing/blank end dates, duplicated or "
         "concatenated text, non-numeric goals, header/column changes, "
         "unrecognized Distribution Qualifier units, silent skips, and Anchor/Flex "
@@ -1497,8 +1517,8 @@ def render_sam_checker_tab():
     )
 
     sam_check_file = st.file_uploader(
-        "CR SAM NextGen Goal File (.xlsx)",
-        type=["xlsx"],
+        "CR SAM NextGen Goal File (.xlsx or .xlsm)",
+        type=["xlsx", "xlsm"],
         key="sam_checker_goal_file",
     )
 
@@ -1588,7 +1608,7 @@ with st.sidebar:
     st.markdown("""
 Seven tools, one app:
 - **SPP Generator** — SPP Goal Builder `.xlsm` → LPM upload CSV
-- **CR SAM SPP Generator** — CR SAM NextGen Goal File `.xlsx` (SPP Export sheet) → LPM upload CSV
+- **CR SAM SPP Generator** — CR SAM NextGen Goal File `.xlsx`/`.xlsm` (SPP Export sheet) → LPM upload CSV
 - **NY Uploader** — NY Monthly Quota Planner `.xlsb` (NYM Quota + NYU SPP) → LPM upload CSV
 - **CA Union Quota Generator** — CA Quota Input Form `.xlsb` → LPM upload CSV
 - **NY SOD Revision Recap** — diff an INPUT vs FINAL NY SOD file
