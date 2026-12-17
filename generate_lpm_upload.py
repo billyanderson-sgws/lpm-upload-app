@@ -287,9 +287,13 @@ def compute_unsold_dates(unsold_prd, goal_start_yyyymm, rec=None, goal_end_yyyym
       - R12: unsold_end = one month prior to tracking end; unsold_start = 12 months prior to that.
              e.g. July-July tracker (end=202707) -> unsold_end=202706, unsold_start=202507.
       - CYTD: January of the incentive start year through one month prior to start.
+              Exception: a January start rolls back to the full prior calendar
+              year (start=202701 -> 202601 to 202612).
       - FYTD: resolved via resolve_fytd_start_month()'s fallback chain (division
               tab's live Supplier Fiscal Start column -> Supplier -> Selection ->
-              January), through one month prior to incentive start.
+              January), through one month prior to incentive start. If the
+              fiscal start would land after that end (goal starts on/before the
+              fiscal-year start month), roll back one year.
       - Numeric day value (e.g. "30", "90", "30 days"): assume 30 days = 1 month.
         unsold_end   = one month prior to incentive start.
         unsold_start = N months prior to incentive start.
@@ -311,10 +315,20 @@ def compute_unsold_dates(unsold_prd, goal_start_yyyymm, rec=None, goal_end_yyyym
 
     if prd.upper() == "CYTD":
         year = goal_start_yyyymm[:4]
+        if goal_start_yyyymm[4:6] == "01":
+            # January start: CYTD has no months before the start, so roll back to
+            # the full prior calendar year (Jan 2027 start -> 202601 to 202612).
+            prior = int(year) - 1
+            return f"{prior}01", f"{prior}12"
         return f"{year}01", unsold_end
 
     if prd.upper() == "FYTD":
         fiscal_start = resolve_fytd_start_month(rec or {}, goal_start_yyyymm)
+        if fiscal_start > unsold_end:
+            # Goal starts on (or before) the fiscal-year start month, so there are
+            # no months of the current fiscal year to look back on -- roll back to
+            # the prior fiscal year (e.g. Jan 2027 start, Jan fiscal -> 202601-202612).
+            fiscal_start = _yyyymm_subtract_months(fiscal_start, 12)
         return fiscal_start, unsold_end
 
     # Extract leading number — handles "30", "90 days", "90 Days", "30 day", etc.
