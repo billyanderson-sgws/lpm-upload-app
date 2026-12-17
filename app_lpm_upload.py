@@ -275,6 +275,65 @@ def auto_match(group_name, state, collections):
 # Tab 1: SPP Generator
 # ---------------------------------------------------------------------------
 
+def render_howto_tab():
+    st.subheader("How To Use This App")
+    st.caption(
+        "Every generator follows the same flow: upload the goal file, confirm the "
+        "Collection IDs, generate the CSV, review the warnings, then upload the CSV to LPM."
+    )
+
+    st.markdown("### Quick start (SPP Generator)")
+    st.markdown("""
+1. **Run the SPP Template Checker first** (optional but recommended). Upload the Goal Builder `.xlsm` and fix anything it flags in the source file.
+2. Open the **SPP Generator** tab and upload the **Goal Builder `.xlsm`** (Standardized SPP template).
+3. The app reads the **Tracking Table** sheet and detects the **state** from the Goal Group text (falls back to the first word of the filename).
+4. Open **Collection ID Mapping**. Each Goal Group is auto-matched to a Salesforce Collection ID. **Verify every one.** A blank `(none)` means no match was found, not that no collection exists.
+5. Click **Generate CSV**.
+6. Review the results: Trackers / PTGs / Skipped Rows counts and any warnings (see below).
+7. Click **Download LPM Upload CSV**. If rows were skipped, also download the **Skipped Rows CSV**, fix those rows in the source file, and re-run.
+8. Upload the CSV to LPM.
+""")
+
+    st.markdown("### Which tab do I use?")
+    st.markdown("""
+| Tab | Input file | Output |
+|---|---|---|
+| **SPP Generator** | SPP Goal Builder `.xlsm` (Standardized SPP template, Tracking Table sheet) | LPM upload CSV |
+| **CR SAM SPP Generator** | CR SAM NextGen Goal File `.xlsx` / `.xlsm` (SPP Export sheet) | LPM upload CSV |
+| **NY Uploader** | NY Monthly Quota Planner `.xlsb` (GOAL SHEET tab). NYM = Metro Quota, NYU = Upstate SPP | LPM upload CSV |
+| **CA Union Quota Generator** | CA Quota Input Form `.xlsb` (every quota data tab is read; each product/brand row becomes its own Tracker) | LPM upload CSV |
+| **NY SOD Revision Recap** | Two NY Monthly Quota Planner `.xlsb` files: INPUT/draft and FINAL/revised | Revision recap CSV |
+| **SPP Template Checker** | SPP Goal Builder `.xlsm` | Data-entry problem report (CSV) |
+| **SAM Template Checker** | CR SAM NextGen Goal File `.xlsx` / `.xlsm` | Data-entry problem report (CSV) |
+""")
+
+    st.markdown("### Collection IDs")
+    st.markdown("""
+- The **LPM Salesforce and Overlay Collection Report** is bundled with the app, so you normally don't need to upload anything.
+- Only use the **Override Collection Report** uploader if you have a fresher `.xlsx` export and want to use it for this run.
+- Auto-match is a best guess by Goal Group (or Division / tab name). Always verify before generating; if left as `(none)`, `salesforce_collection_ids` is blank in the CSV.
+- If the bundled list is stale (new collections missing), it needs a refresh from a new Salesforce collections export.
+""")
+
+    st.markdown("### Reading the results")
+    st.markdown("""
+- **Trackers / PTGs / Skipped rows**: counts of what went into the CSV and what was left out.
+- **Skipped rows**: rows that failed validation. They are **not** in the upload CSV. Fix them in the source file and re-run, or build them by hand.
+- **Repeated PTG names**: the same PTG name appears twice in one Tracker, and LPM may treat them as one on import.
+- **Anchor/Flex issues**: a Goal Group's Anchor/Flex combo doesn't match an allowed split.
+- **Invalid POD attribute**: the row is kept in the CSV but the attribute is left blank, so it needs review.
+- **Auto-corrected SPP Tiers**: miscased values (e.g. `ANCHOR`) were fixed in the CSV, but fix the source template too.
+""")
+
+    st.markdown("### Tips")
+    st.markdown("""
+- Uploading a different file resets the mapping and results for that tab.
+- If you upload a CR SAM file on the SPP tab (or vice versa), the app tells you which tab to use.
+- The checkers never block anything. They're a heads-up before you generate.
+- Always spot-check the CSV (tracker names, end dates, goals, collection IDs) before uploading to LPM.
+""")
+
+
 def render_spp_tab():
     st.subheader("SPP LPM Upload Generator")
     st.info("📌 Designed for use with the **Standardized SPP template**.")
@@ -1606,7 +1665,7 @@ with st.sidebar:
         st.image(str(CI_LOGO), use_container_width=True)
     st.header("LPM Upload Generator")
     st.markdown("""
-Seven tools, one app:
+Seven tools, one app (start with the **How To** tab):
 - **SPP Generator** — SPP Goal Builder `.xlsm` → LPM upload CSV
 - **CR SAM SPP Generator** — CR SAM NextGen Goal File `.xlsx`/`.xlsm` (SPP Export sheet) → LPM upload CSV
 - **NY Uploader** — NY Monthly Quota Planner `.xlsb` (NYM Quota + NYU SPP) → LPM upload CSV
@@ -1625,9 +1684,12 @@ The **LPM Collection Report** is bundled automatically for all generators.
 # ---------------------------------------------------------------------------
 st.title("LPM Upload Generator")
 
-tab_spp, tab_sam, tab_sod, tab_ca, tab_recap, tab_checker, tab_sam_checker = st.tabs(
-    ["SPP Generator", "CR SAM SPP Generator", "NY Uploader", "CA Union Quota Generator", "NY SOD Revision Recap", "SPP Template Checker", "SAM Template Checker"]
+tab_howto, tab_spp, tab_sam, tab_sod, tab_ca, tab_recap, tab_checker, tab_sam_checker = st.tabs(
+    ["How To", "SPP Generator", "CR SAM SPP Generator", "NY Uploader", "CA Union Quota Generator", "NY SOD Revision Recap", "SPP Template Checker", "SAM Template Checker"]
 )
+
+with tab_howto:
+    render_howto_tab()
 
 with tab_spp:
     render_spp_tab()
