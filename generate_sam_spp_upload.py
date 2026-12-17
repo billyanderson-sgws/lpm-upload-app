@@ -203,6 +203,7 @@ def load_sam_spp_export(wb_path):
             "goal_group":    goal_group,
             "spp_tier":      spp_tier,
             "goal_type":     goal_type,
+            "is_ecomm":      obj_type in spp.ECOMM_OBJECTIVE_TYPES,
             "goal_uom":      goal_uom,
             "program_class": spp.PROGRAM_CLASS_MAP.get(spp_tier, ""),
             "start_yyyymm":        start_yyyymm,

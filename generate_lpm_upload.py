@@ -68,6 +68,10 @@ OBJECTIVE_TYPE_MAP = {
     "Reorder":          "DistributionReorder",
 }
 
+# Objective types that score off a different data source than plain Revenue
+# even though they share goal_type VolumeRevenue -- kept in separate Trackers.
+ECOMM_OBJECTIVE_TYPES = {"EComm"}
+
 # Tracker type short labels used in output filenames
 TRACKER_TYPE_LABELS = {
     "VolumeCases":          "Vol",
@@ -852,6 +856,7 @@ def load_tracking_table(wb_path):
             "goal_group":    goal_group,
             "spp_tier":      spp_tier,
             "goal_type":     goal_type,
+            "is_ecomm":      obj_type in ECOMM_OBJECTIVE_TYPES,
             "goal_uom":      goal_uom,
             "program_class": PROGRAM_CLASS_MAP.get(spp_tier, ""),
             "start_yyyymm":        start_yyyymm,
@@ -900,7 +905,11 @@ def group_key(rec):
     # "Spirits 2" don't, even when everything else about the row matches.
     if CURRENT_STATE == "NV":
         key = key + (extract_alpha_category(rec.get("category", "")),)
-    return key
+    # EComm maps to the same LPM goal_type as Revenue (VolumeRevenue), but a
+    # Tracker has a single scoring data source that every PTG under it must
+    # share, so EComm and plain Revenue rows can never sit in the same Tracker.
+    # Appended last so key[:9] unpacking in build_tracker_row is unaffected.
+    return key + (rec.get("is_ecomm", False),)
 
 
 def group_records(records):
