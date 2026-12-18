@@ -579,13 +579,6 @@ def _parse_collection_sheet_raw(file_source, state):
 
         lookup[name.lower()] = coll_id
 
-        # Overlay alias: SPP files call these 'CI - SPP - OVERLAY - SC - X' while
-        # LPM names them 'CI - SC - SPP - Overlay - X'. Register both spellings.
-        om = re.match(rf"CI\s*-\s*{re.escape(state)}\s*-\s*SPP\s*-\s*OVERLAY\s*-\s*(.+)$",
-                      name, re.IGNORECASE)
-        if om:
-            lookup.setdefault(f"ci - spp - overlay - {state.lower()} - {om.group(1).strip().lower()}", coll_id)
-
     zf.close()
     return lookup
 

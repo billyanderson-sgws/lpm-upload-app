@@ -7,7 +7,6 @@ Run with:
 
 import io
 import os
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -265,16 +264,6 @@ def auto_match(group_name, state, collections):
         f"CI - {state.upper()} - SPP - {bare}",
         f"CI - SPP - {state.upper()} - {bare}",
     ]
-    # Overlay collections: SPP files name them 'CI - SPP - OVERLAY - SC - X' but
-    # LPM names them 'CI - SC - SPP - Overlay - X' (state before SPP).
-    m = re.match(rf"CI\s*-\s*SPP\s*-\s*OVERLAY\s*-\s*{re.escape(state)}\s*-\s*(.+)$",
-                 (group_name or "").strip(), re.IGNORECASE)
-    if m:
-        label = m.group(1).strip()
-        candidates += [
-            f"CI - {state.upper()} - SPP - Overlay - {label}",
-            f"CI - {state.upper()} SPP - Overlay - {label}",
-        ]
     for candidate in candidates:
         for cname in collections:
             if cname.lower() == candidate.lower():
