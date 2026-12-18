@@ -456,7 +456,8 @@ def derive_state_from_goal_group(goal_group):
     the filename in cases like '10 OCT 2026 - NV SPP Goal Template.xlsm',
     where the state isn't the first filename token.
     """
-    m = re.match(r"CI\s*-\s*SPP\s*-\s*([A-Za-z]{2})\s*-", goal_group or "", re.IGNORECASE)
+    # Also handles overlay groups: 'CI - SPP - OVERLAY - SC - SMWE' -> 'SC'.
+    m = re.match(r"CI\s*-\s*SPP\s*-\s*(?:OVERLAY\s*-\s*)?([A-Za-z]{2})\s*-", goal_group or "", re.IGNORECASE)
     return m.group(1).upper() if m else ""
 
 
@@ -578,6 +579,13 @@ def _parse_collection_sheet_raw(file_source, state):
             coll_id = coll_id[:-2]
 
         lookup[name.lower()] = coll_id
+
+        # Overlay alias: SPP files call these 'CI - SPP - OVERLAY - SC - X' while
+        # LPM names them 'CI - SC - SPP - Overlay - X'. Register both spellings.
+        om = re.match(rf"CI\s*-\s*{re.escape(state)}\s*-\s*SPP\s*-\s*OVERLAY\s*-\s*(.+)$",
+                      name, re.IGNORECASE)
+        if om:
+            lookup.setdefault(f"ci - spp - overlay - {state.lower()} - {om.group(1).strip().lower()}", coll_id)
 
     zf.close()
     return lookup
