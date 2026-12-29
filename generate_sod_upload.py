@@ -77,6 +77,7 @@ Open assumptions (confirm/adjust before relying on this in production):
 """
 
 import os
+from datetime import date
 import re
 import sys
 from collections import defaultdict
@@ -211,29 +212,35 @@ GOAL_SHEET_COLUMNS = [
 # Year/month resolution
 # ---------------------------------------------------------------------------
 
-def derive_anchor_year(filepath, goal_month_cell):
+def derive_anchor_year(filepath, goal_month_cell, today=None):
     """
-    Program year for the file. Prefers a 4-digit year in the filename
-    (e.g. "...2026 MONTHLY QUOTA PLANNER...09.14.26.xlsb" -> 2026); falls back
-    to the current year if none is found.
+    Program year for the file: the year that puts the Goal Month (cell A1)
+    closest to today, so a January file built in December lands in next year.
+    The filename isn't used for this -- the Streamlit app reads uploads through
+    a randomly named temp file, and planner names often carry a stale or
+    2-digit year. Only if there's no readable Goal Month: a 4-digit year in
+    the filename, else the current year.
     """
-    name = os.path.basename(filepath)
-    m = re.search(r"\b(20\d{2})\b", name)
-    if m:
-        return int(m.group(1))
-    from datetime import date
-    return date.today().year
+    today = today or date.today()
+    month = safe_month(goal_month_cell)
+    if month:
+        if month - today.month < -6:
+            return today.year + 1
+        if month - today.month > 6:
+            return today.year - 1
+        return today.year
+    m = re.search(r"\b(20\d{2})\b", os.path.basename(filepath))
+    return int(m.group(1)) if m else today.year
 
 
 def month_pair_to_yyyymm(start_abbr, end_abbr, anchor_year, anchor_month=None):
     """
     Resolve a (Start, End) month-abbreviation pair to (start_yyyymm, end_yyyymm).
 
-    Current year is assumed for End unless anchor_month is given and End is
-    clearly after it (rare — Tracking/Unsold periods run up to the anchor
-    month, not past it). Start takes the same year as End unless Start's
-    month number is greater than End's (a wraparound, e.g. Unsold Sep->Feb),
-    in which case Start is End's year minus one.
+    Used for Unsold windows, which are historical: End takes anchor_year unless
+    it's after anchor_month, then the year before. Start takes the same year as
+    End unless Start's month number is
+    greater than End's (a wraparound, e.g. Unsold Sep->Feb), in which case Start is End's year minus one.
     """
     s = safe_month(start_abbr)
     e = safe_month(end_abbr)
@@ -246,6 +253,31 @@ def month_pair_to_yyyymm(start_abbr, end_abbr, anchor_year, anchor_month=None):
 
     start_year = end_year if s <= e else end_year - 1
 
+    return f"{start_year}{s:02d}", f"{end_year}{e:02d}"
+
+
+def tracking_to_yyyymm(start_abbr, end_abbr, anchor_year, anchor_month=None):
+    """
+    Resolve a Tracking (Start, End) pair. Unlike an Unsold window, tracking can
+    run past the goal month (NOV->DEC on a November file, JAN->MAR on a January
+    one), so pick the year whose window contains the goal month, or sits
+    closest to it.
+    """
+    s = safe_month(start_abbr)
+    e = safe_month(end_abbr)
+    if not s or not e:
+        return "", ""
+
+    def gap(end_year):
+        if anchor_month is None:
+            return abs(end_year - anchor_year)
+        anchor = anchor_year * 12 + anchor_month
+        end = end_year * 12 + e
+        start = (end_year if s <= e else end_year - 1) * 12 + s
+        return max(start - anchor, anchor - end, 0)
+
+    end_year = min((anchor_year, anchor_year - 1, anchor_year + 1), key=gap)
+    start_year = end_year if s <= e else end_year - 1
     return f"{start_year}{s:02d}", f"{end_year}{e:02d}"
 
 
@@ -360,7 +392,7 @@ def load_goal_sheet(xlsb_path):
         else:
             tracking_start_raw = gv("Tracking Start")
             tracking_end_raw   = gv("Tracking End")
-            start_yyyymm, end_yyyymm = month_pair_to_yyyymm(
+            start_yyyymm, end_yyyymm = tracking_to_yyyymm(
                 tracking_start_raw, tracking_end_raw, anchor_year, anchor_month
             )
             if not start_yyyymm or not end_yyyymm:
